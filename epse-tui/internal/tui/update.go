@@ -30,15 +30,16 @@ func openVSCode(path string) tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    var cmd tea.Cmd
+
     switch msg := msg.(type) {
     case tea.KeyMsg:
-        if m.state == stateCheck {
-            // Im Check-Zustand: beliebige Taste geht weiter zum Input
-            if msg.String() != "" {
-                m.state = stateInput
-                return m, textinput.Blink
-            }
-        } else if m.state == stateInput {
+        switch m.state {
+        case stateCheck:
+            m.state = stateInput
+            return m, textinput.Blink
+
+        case stateInput:
             switch msg.String() {
             case "ctrl+c", "esc":
                 return m, tea.Quit
@@ -50,8 +51,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
                         generateCmd(m.projectName.Value()),
                     )
                 }
+            default:
+                m.projectName, cmd = m.projectName.Update(msg)
+                return m, cmd
             }
-        } else if m.state == stateDone {
+
+        case stateDone:
             return m, tea.Quit
         }
 
@@ -60,14 +65,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
             m.err = msg.err
             m.state = stateDone
             return m, nil
-        } else {
-            m.projectPath = msg.path
-            m.state = stateDone
-            return m, openVSCode(msg.path)
         }
+        m.projectPath = msg.path
+        m.state = stateDone
+        return m, openVSCode(msg.path)
 
     default:
-        var cmd tea.Cmd
         if m.state == stateInput {
             m.projectName, cmd = m.projectName.Update(msg)
         } else if m.state == stateGenerating {
